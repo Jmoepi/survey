@@ -15,6 +15,22 @@
   let responseId = null;
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const ALL_QS = SECTIONS.flatMap(s => s.qs);
+  const Q = id => ALL_QS.find(q => q.id === id);
+  const NUM = Object.fromEntries(ALL_QS.map((q, i) => [q.id, i + 1]));
+  const TEXT_MAX = 2000;
+  const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const behavior = () => (reduceMotion() ? "auto" : "smooth");
+  const boxFor = id => document.querySelector(`[data-q="${id}"]`);
+  // A tiny tap on phones that support it (Android). Silent everywhere else.
+  const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* not allowed */ } };
+  const restartAnim = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+
+  function isAnswered(q) {
+    if (q.type === "contact") { const c = answers.contact || {}; return !!(c.name || c.firm || c.how); }
+    const a = answers[q.id];
+    return Array.isArray(a) ? a.length > 0 : !!a;
+  }
 
   function uuid() {
     if (crypto.randomUUID) return crypto.randomUUID();
@@ -42,9 +58,10 @@
   function renderQuestion(q) {
     const box = document.createElement("fieldset");
     box.dataset.q = q.id;
-    const req = q.required ? "" : " (optional)";
+    const num = `<span class="qnum" aria-hidden="true">${NUM[q.id]}</span>`;
+    const req = q.required ? "" : ` <span class="pill">Optional</span>`;
     if (q.type === "contact") {
-      box.innerHTML = `<legend>${esc(q.text)}</legend><p class="hint">${esc(CONFIG.incentive)} Needed if you answered yes or maybe above.</p>
+      box.innerHTML = `<legend>${num}<span class="qtext">${esc(q.text)}</span></legend><p class="hint">${esc(CONFIG.incentive)} Needed if you answered yes or maybe above.</p>
         <div class="field"><label for="c-name">Name</label><input type="text" id="c-name" autocomplete="name" maxlength="120"></div>
         <div class="field"><label for="c-firm">Firm</label><input type="text" id="c-firm" autocomplete="organization" maxlength="160"></div>
         <div class="field"><label for="c-how">Best email or WhatsApp number</label><input type="text" id="c-how" autocomplete="off" maxlength="160"></div>
@@ -56,10 +73,11 @@
       box.querySelector("#c-how").value = saved.how || "";
       return box;
     }
-    let html = `<legend>${esc(q.text)}${req}</legend>`;
+    let html = `<legend>${num}<span class="qtext">${esc(q.text)}${req}</span></legend>`;
     if (q.hint) html += `<p class="hint">${esc(q.hint)}</p>`;
     if (q.type === "text") {
-      html += `<textarea name="${q.id}" aria-label="${esc(q.text)}" maxlength="2000">${esc(answers[q.id] || "")}</textarea>`;
+      html += `<textarea name="${q.id}" aria-label="${esc(q.text)}" maxlength="${TEXT_MAX}" placeholder="A sentence or two is plenty">${esc(answers[q.id] || "")}</textarea>`;
+      html += `<p class="counter" data-counter aria-hidden="true"></p>`;
     } else {
       const kind = q.type === "single" ? "radio" : "checkbox";
       const cur = answers[q.id] || (q.type === "multi" ? [] : "");
@@ -67,22 +85,99 @@
         const on = q.type === "multi" ? cur.includes(o) : cur === o;
         html += `<label class="opt"><input type="${kind}" name="${q.id}" value="${esc(o)}" ${on ? "checked" : ""}><span>${esc(o)}</span></label>`;
       });
+      if (q.max) html += `<p class="counter" data-counter aria-live="polite"></p>`;
     }
     html += `<p class="err hidden"></p>`;
     box.innerHTML = html;
     return box;
   }
 
-  function show() {
+  // Section pills at the top. Finished sections can be tapped to go back.
+  function renderSteps() {
+    $("steps").innerHTML = SECTIONS.map((s, i) => {
+      const cls = i < idx ? "done" : (i === idx ? "current" : "");
+      const label = `Section ${i + 1}: ${s.title}${i < idx ? " (go back)" : ""}`;
+      return `<li><button type="button" class="${cls}" data-step="${i}" aria-label="${esc(label)}" ${i < idx ? "" : "disabled"}${i === idx ? ' aria-current="step"' : ""}>${i < idx ? "✓" : i + 1}</button></li>`;
+    }).join("");
+  }
+
+  // Progress counts every question in earlier sections plus the ones answered in this one.
+  function updateProgress(finished) {
+    const before = SECTIONS.slice(0, idx).reduce((n, s) => n + s.qs.length, 0);
+    const here = SECTIONS[idx].qs.filter(isAnswered).length;
+    const pct = finished ? 100 : Math.round((before + here) / ALL_QS.length * 100);
+    $("bar").style.width = pct + "%";
+    $("pct").textContent = `${pct}% done`;
+    SECTIONS[idx].qs.forEach(q => { const b = boxFor(q.id); if (b) b.classList.toggle("answered", isAnswered(q)); });
+  }
+
+  // Live counters and the "pick up to N" limit.
+  function refreshBox(q) {
+    const box = boxFor(q.id);
+    if (!box) return;
+    const counter = box.querySelector("[data-counter]");
+    if (q.type === "multi" && q.max) {
+      const n = box.querySelectorAll("input:checked").length;
+      const full = n >= q.max;
+      box.querySelectorAll("input").forEach(i => {
+        if (i.checked) { i.disabled = false; i.closest(".opt").classList.remove("off"); return; }
+        i.disabled = full; i.closest(".opt").classList.toggle("off", full);
+      });
+      counter.textContent = full ? `${n} of ${q.max} selected. Untick one to change.` : `${n} of ${q.max} selected`;
+      counter.classList.toggle("full", full);
+    }
+    if (q.type === "text") counter.textContent = `${box.querySelector("textarea").value.length} / ${TEXT_MAX}`;
+  }
+
+  function show(direction) {
     const s = SECTIONS[idx];
     $("step").textContent = `Section ${idx + 1} of ${SECTIONS.length}: ${s.title}`;
-    $("bar").style.width = (idx / SECTIONS.length * 100) + "%";
     const wrap = $("qs");
     wrap.innerHTML = "";
     s.qs.forEach(q => wrap.appendChild(renderQuestion(q)));
+    s.qs.forEach(refreshBox);
+    renderSteps();
+    updateProgress();
     $("back").style.visibility = idx === 0 ? "hidden" : "visible";
-    $("next").textContent = idx === SECTIONS.length - 1 ? "Send my answers" : "Next";
-    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    const last = idx === SECTIONS.length - 1;
+    $("next").textContent = last ? "Send my answers" : "Next";
+    $("next").classList.toggle("btn-arrow", !last);
+    if (direction && !reduceMotion()) restartAnim(wrap, direction === "back" ? "slide-back" : "slide-fwd");
+    $("survey").scrollIntoView({ behavior: behavior(), block: "start" });
+  }
+
+  // Scroll so an element sits just below the sticky progress header (its height changes with screen width).
+  function scrollBelowHeader(el) {
+    const header = document.querySelector(".progress").offsetHeight;
+    const top = el.getBoundingClientRect().top + window.scrollY - header - 12;
+    window.scrollTo({ top: Math.max(0, top), behavior: behavior() });
+  }
+
+  // After a single-choice tap, glide to the next question that still needs an answer.
+  function advanceFrom(box) {
+    let next = box.nextElementSibling;
+    while (next && next.dataset.q && isAnswered(Q(next.dataset.q))) next = next.nextElementSibling;
+    setTimeout(() => {
+      if (next && next.dataset.q) scrollBelowHeader(next);
+      else $("next").scrollIntoView({ behavior: behavior(), block: "nearest" });
+    }, 260);
+  }
+
+  function onAnswer(e) {
+    const box = e.target.closest("fieldset[data-q]");
+    if (!box) return;
+    const isChoice = e.target.type === "radio" || e.target.type === "checkbox";
+    if (e.type === "input" && isChoice) return;   // choices are handled on "change"
+    const q = Q(box.dataset.q);
+    collect();
+    refreshBox(q);
+    updateProgress();
+    if (box.classList.contains("invalid")) {
+      box.classList.remove("invalid");
+      box.querySelector(".err").classList.add("hidden");
+    }
+    if (e.type === "change" && isChoice) buzz();
+    if (e.type === "change" && e.target.type === "radio") advanceFrom(box);
   }
 
   function collect() {
@@ -122,7 +217,13 @@
       err.textContent = msg; err.classList.toggle("hidden", !msg);
       if (msg) { ok = false; first = first || box; }
     });
-    if (first) first.querySelector("input,textarea").focus();
+    if (first) {
+      const target = first.querySelector("input:not(:disabled),textarea");
+      if (target) target.focus({ preventScroll: true });
+      first.scrollIntoView({ behavior: behavior(), block: "center" });
+      if (!reduceMotion()) restartAnim(first, "shake");
+      if (navigator.vibrate) try { navigator.vibrate([12, 40, 12]); } catch (e) { /* not allowed */ }
+    }
     return ok;
   }
 
@@ -173,13 +274,14 @@
       if (error && error.code !== "23505") {
         console.error("Survey insert failed:", error);
         btn.disabled = false; btn.textContent = "Send my answers";
+        if (!reduceMotion()) restartAnim(boxFor("contact"), "shake");
         showSendError("Your answers did not send. Check your connection and press Send again. Your answers are kept on this device.");
         return;
       }
     }
 
     clearDraft();
-    $("bar").style.width = "100%";
+    updateProgress(true);
     $("wizard").classList.add("hidden"); $("done").classList.remove("hidden");
     const c = answers.contact || {};
     $("done-msg").textContent = c.how
@@ -213,11 +315,58 @@
     clearDraft(); answers = {}; idx = 0; responseId = null;
     $("resume-note").classList.add("hidden");
   });
-  $("back").addEventListener("click", () => { collect(); idx--; saveDraft(); show(); });
+  $("back").addEventListener("click", () => { collect(); idx--; saveDraft(); show("back"); });
   $("next").addEventListener("click", () => {
     collect();
     if (!validate()) return;
-    if (idx < SECTIONS.length - 1) { idx++; saveDraft(); show(); } else { submit(); }
+    if (idx < SECTIONS.length - 1) { idx++; saveDraft(); show("forward"); } else { submit(); }
   });
-  $("survey").addEventListener("submit", e => e.preventDefault());
+  $("qs").addEventListener("change", onAnswer);
+  $("qs").addEventListener("input", onAnswer);
+  $("steps").addEventListener("click", e => {
+    const b = e.target.closest("[data-step]");
+    if (!b || b.disabled) return;
+    collect(); idx = Number(b.dataset.step); saveDraft(); show("back");
+  });
+  $("consent").addEventListener("change", () => { if ($("consent").checked) $("consent-err").classList.add("hidden"); });
+
+  // Share and copy always hand out the configured live link, never the address this page was opened from.
+  function shareLink() {
+    let url = CONFIG.shareUrl || `${location.origin}${location.pathname}`;
+    if (CONFIG.shareTag) url += (url.includes("?") ? "&" : "?") + "src=" + encodeURIComponent(CONFIG.shareTag);
+    return url;
+  }
+  const say = t => { const m = $("share-msg"); m.textContent = t; m.classList.remove("hidden"); };
+
+  // Fallback for in-app browsers (e.g. WhatsApp, LinkedIn) where the Clipboard API is blocked.
+  function legacyCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  $("share-url").textContent = shareLink();
+  if (navigator.share) $("share").classList.remove("hidden");
+
+  $("share").addEventListener("click", async () => {
+    try {
+      await navigator.share({ title: document.title, text: "A 4-minute survey on compliance deadlines for small accounting practices.", url: shareLink() });
+    } catch (e) {
+      if (e && e.name === "AbortError") return;   // share sheet closed
+      say("Sharing did not open. Use Copy link instead.");
+    }
+  });
+
+  $("copy-link").addEventListener("click", async () => {
+    const url = shareLink();
+    let ok = false;
+    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(url); ok = true; } } catch (e) { ok = false; }
+    if (!ok) ok = legacyCopy(url);
+    say(ok ? "Link copied. Paste it into WhatsApp, LinkedIn or an email." : "Press and hold the link above to copy it.");
+    if (ok) buzz();
+  });
 })();

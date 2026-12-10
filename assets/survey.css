@@ -1,0 +1,179 @@
+/* ===== Survey page: brighter, touch-first layer on top of styles.css ===== */
+.survey-page{
+  --ink:#10233f; --muted:#52627a; --line:#d9e3ee; --bg:#f3f8fc; --card:#ffffff;
+  --accent:#0f766e;          /* text and primary buttons: 5.4:1 on white */
+  --accent-bright:#14b8a6;   /* marks, borders, bars */
+  --accent-soft:#e6f7f4;
+  --sun:#f59e0b; --warn:#c0362c; --focus:#f59e0b;
+  --radius:14px;
+  background:
+    radial-gradient(1200px 400px at 100% -10%, #fff4da 0%, transparent 60%),
+    radial-gradient(900px 380px at -10% 0%, #dcf5f1 0%, transparent 55%),
+    var(--bg);
+  background-attachment:fixed;
+  min-height:100vh;
+}
+@media (prefers-color-scheme:dark){
+  .survey-page{
+    --ink:#eef3fa; --muted:#a5b3c7; --line:#283a57; --bg:#0b1322; --card:#121d33;
+    --accent:#2dd4bf; --accent-bright:#2dd4bf; --accent-soft:rgb(45 212 191 / .12);
+    --sun:#fbbf24; --warn:#ff8a80; --focus:#fbbf24;
+    background:
+      radial-gradient(900px 380px at 100% -10%, rgb(251 191 36 / .10) 0%, transparent 60%),
+      radial-gradient(900px 380px at -10% 0%, rgb(45 212 191 / .14) 0%, transparent 55%),
+      var(--bg);
+  }
+}
+
+/* ----- Hero ----- */
+.hero{
+  background:linear-gradient(135deg,#0f766e 0%,#0d7f79 45%,#0e7490 100%);
+  color:#fff; padding:28px 18px 64px; position:relative; overflow:hidden;
+}
+.hero::after{ /* soft sun glow */
+  content:""; position:absolute; width:260px; height:260px; right:-70px; top:-90px; border-radius:50%;
+  background:radial-gradient(circle,rgb(253 224 71 / .55),transparent 70%); pointer-events:none;
+}
+.hero-inner{max-width:640px;margin:0 auto;position:relative;z-index:1}
+.brand{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.92;margin:0 0 12px}
+.brand::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 4px rgb(245 158 11 / .25)}
+.hero h1{color:#fff;font-size:1.65rem;line-height:1.22;margin:0 0 10px}
+.hero .lede{color:rgb(255 255 255 / .9);margin:0 0 16px}
+.chips{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
+.chips li{font-size:.85rem;font-weight:600;padding:6px 12px;border-radius:999px;background:rgb(255 255 255 / .16);border:1px solid rgb(255 255 255 / .28)}
+
+.survey-page main{margin-top:-44px;padding-top:0;position:relative;z-index:2}
+.survey-page .card{border-radius:var(--radius);border-color:transparent;box-shadow:0 10px 30px -12px rgb(16 35 63 / .22),0 2px 6px rgb(16 35 63 / .06)}
+.survey-page h2{color:var(--ink)}
+
+/* ----- Progress (sticky while answering) ----- */
+.progress{position:sticky;top:0;z-index:5;background:var(--card);margin:-22px -22px 18px;padding:16px 22px 12px;border-radius:var(--radius) var(--radius) 0 0;border-bottom:1px solid var(--line)}
+.steps{list-style:none;display:flex;gap:6px;margin:0 0 10px;padding:0}
+.steps li{flex:1}
+.steps button{width:100%;height:30px;padding:0;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--muted);font-size:.8rem;font-weight:700;transition:background .2s,border-color .2s,color .2s}
+.steps button.done{background:var(--accent-soft);border-color:var(--accent-bright);color:var(--accent);cursor:pointer}
+.steps button.current{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.steps button.current{color:#0b1322}}
+.steps button:disabled{opacity:1;cursor:default}
+.progress-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.progress .step{margin:0;font-weight:600;color:var(--ink);font-size:.9rem}
+.pct{font-size:.8rem;font-weight:700;color:var(--accent);white-space:nowrap}
+.survey-page .bar{height:8px;border-radius:999px;margin:8px 0 0;background:var(--line)}
+.survey-page .bar>span{border-radius:999px;background:linear-gradient(90deg,var(--accent-bright),var(--sun));transition:width .4s cubic-bezier(.2,.8,.2,1)}
+
+/* ----- Questions ----- */
+.survey-page fieldset{margin:0 0 28px;scroll-margin-top:120px}
+.survey-page legend{display:flex;gap:10px;align-items:flex-start;font-size:1.04rem;line-height:1.4;margin:0 0 10px}
+.qnum{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:.85rem;font-weight:800;margin-top:-1px}
+fieldset.answered .qnum{background:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){fieldset.answered .qnum{color:#0b1322}}
+.qtext{flex:1;min-width:0}
+.pill{display:inline-block;vertical-align:2px;margin-left:4px;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.survey-page fieldset .hint{margin:-2px 0 10px 38px}
+.survey-page .err{font-weight:600}
+.survey-page fieldset .err{margin-left:38px}
+.counter{margin:6px 0 0 38px;font-size:.85rem;color:var(--muted);font-weight:600}
+.counter.full{color:var(--accent)}
+
+/* Option cards: big touch targets with a custom mark on the real input */
+.survey-page .opt{
+  min-height:52px;align-items:center;gap:12px;padding:12px 14px;margin:0 0 8px;border:2px solid var(--line);border-radius:12px;
+  background:var(--card);transition:border-color .15s,background .15s,transform .1s,box-shadow .15s;
+  -webkit-tap-highlight-color:transparent;user-select:none;
+}
+.survey-page fieldset .opt{margin-left:38px}
+@media (hover:hover){.survey-page .opt:hover{border-color:var(--accent-bright)}}
+.survey-page .opt:active{transform:scale(.985)}
+.survey-page .opt:has(input:checked){border-color:var(--accent-bright);background:var(--accent-soft);box-shadow:0 4px 14px -8px rgb(15 118 110 / .55)}
+.survey-page .opt:has(input:checked) span{font-weight:600}
+.survey-page .opt.off{opacity:.5}
+@media (hover:hover){.survey-page .opt.off:hover{border-color:var(--line)}}
+.survey-page .opt input{
+  appearance:none;-webkit-appearance:none;margin:0;flex:none;width:24px;height:24px;border:2px solid #9fb0c4;background:var(--card);
+  display:grid;place-items:center;transition:border-color .15s,background .15s;cursor:pointer;
+}
+.survey-page .opt input[type=radio]{border-radius:50%}
+.survey-page .opt input[type=checkbox]{border-radius:7px}
+.survey-page .opt input:checked{border-color:var(--accent);background:var(--accent)}
+.survey-page .opt input[type=radio]:checked::after{content:"";width:10px;height:10px;border-radius:50%;background:#fff;animation:pop .2s ease-out}
+.survey-page .opt input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:translateY(-1px) rotate(45deg);animation:pop-tick .2s ease-out}
+@media (prefers-color-scheme:dark){
+  .survey-page .opt input[type=radio]:checked::after{background:#0b1322}
+  .survey-page .opt input[type=checkbox]:checked::after{border-color:#0b1322}
+}
+.survey-page .opt input:disabled{cursor:default}
+.survey-page .invalid .opt{border-color:var(--warn)}
+
+.survey-page textarea,.survey-page input[type=text]{border:2px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;background:var(--card);transition:border-color .15s,box-shadow .15s}
+.survey-page textarea:focus,.survey-page input[type=text]:focus{outline:none;border-color:var(--accent-bright);box-shadow:0 0 0 4px rgb(20 184 166 / .18)}
+.survey-page fieldset textarea,.survey-page fieldset .field{margin-left:38px;width:calc(100% - 38px)}
+.survey-page .field label{font-weight:600;color:var(--ink)}
+
+/* Consent box on the intro */
+#intro .opt{margin-left:0}
+
+/* ----- Buttons and navigation ----- */
+.survey-page button{border-radius:12px;min-height:50px;font-size:1rem;transition:transform .1s,box-shadow .15s,background .15s;-webkit-tap-highlight-color:transparent}
+.survey-page button:active:not(:disabled){transform:scale(.97)}
+.survey-page .primary{background:var(--accent);border-color:var(--accent);box-shadow:0 8px 18px -8px rgb(15 118 110 / .7)}
+@media (hover:hover){.survey-page .primary:hover:not(:disabled){background:#0c6660}}
+@media (prefers-color-scheme:dark){.survey-page .primary{color:#0b1322}}
+@media (prefers-color-scheme:dark) and (hover:hover){.survey-page .primary:hover:not(:disabled){background:#5eead4}}
+.survey-page .ghost{background:var(--card);border:2px solid var(--line)}
+.survey-page .small{min-height:36px;font-size:.88rem}
+.survey-page .nav{align-items:center}
+#start{min-width:200px}
+.btn-arrow::after{content:"→";display:inline-block;margin-left:8px;transition:transform .15s}
+@media (hover:hover){.btn-arrow:hover::after{transform:translateX(3px)}}
+
+/* ----- Section change and error feedback ----- */
+.slide-fwd{animation:slide-in-right .32s cubic-bezier(.2,.8,.2,1)}
+.slide-back{animation:slide-in-left .32s cubic-bezier(.2,.8,.2,1)}
+.shake{animation:shake .4s}
+@keyframes slide-in-right{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes slide-in-left{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@keyframes pop{from{transform:scale(.3)}to{transform:scale(1)}}
+@keyframes pop-tick{from{transform:translateY(-1px) rotate(45deg) scale(.3)}to{transform:translateY(-1px) rotate(45deg) scale(1)}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+
+/* ----- Thank-you screen ----- */
+#done{text-align:center;padding:8px 0}
+.tick{width:84px;height:84px;margin:4px auto 10px;display:block}
+.tick circle{fill:none;stroke:var(--accent-bright);stroke-width:3;stroke-dasharray:152;stroke-dashoffset:152;animation:draw .6s ease-out forwards}
+.tick path{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:draw .35s .5s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.share{margin:22px auto 0;padding:18px;border-radius:12px;background:var(--accent-soft);max-width:420px}
+.share .hint{margin:0 0 12px}
+#share,#copy-link{width:100%}
+.share-actions{display:grid;gap:10px}
+.share-url{margin:12px 0 0;font-size:.85rem;font-weight:600;color:var(--accent);word-break:break-all;user-select:all;-webkit-user-select:all}
+#share-msg{margin:8px 0 0}
+
+/* ----- Phones ----- */
+@media (max-width:640px){
+  .hero{padding:22px 16px 58px}
+  .hero h1{font-size:1.4rem}
+  .survey-page main{padding:0 10px 24px}
+  .survey-page .card{padding:18px 16px}
+  .progress{margin:-18px -16px 16px;padding:14px 16px 10px}
+  .survey-page legend{font-size:1rem}
+  .survey-page fieldset .opt,.survey-page fieldset .hint,.survey-page fieldset .err,.counter{margin-left:0}
+  .survey-page fieldset textarea,.survey-page fieldset .field{margin-left:0;width:100%}
+  /* Back / Next pinned to the bottom of the screen, clear of the iPhone home bar */
+  #wizard .nav{
+    position:sticky;bottom:0;z-index:6;margin:8px -16px -18px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+    background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius);
+  }
+  #wizard .nav #back{flex:1}
+  #wizard .nav #next{flex:2}
+  #intro .nav{display:block}
+  #intro .nav > span{display:none}
+  #intro .nav button{width:100%}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .slide-fwd,.slide-back,.shake,.tick circle,.tick path,.survey-page .opt input:checked::after{animation:none}
+  .tick circle,.tick path{stroke-dashoffset:0}
+  .survey-page .bar>span,.survey-page .opt,.survey-page button{transition:none}
+}
