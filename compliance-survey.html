@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Compliance survey for accountants and bookkeepers | Koeneng Hub</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<main>
+  <h1>Compliance survey for accountants and bookkeepers</h1>
+  <p class="lede">Four short sections, about 4 minutes. Koeneng Hub is researching which compliance deadlines and client admin cost small practices the most time. Nothing is being sold here.</p>
+
+  <p class="banner hidden" id="config-warning" role="alert">Setup needed: put your Supabase URL and anon key in <code>.env</code>, then run <code>npm run build</code>. Answers cannot be sent until then.</p>
+
+  <form id="survey" class="card" novalidate>
+    <div id="intro">
+      <h2>Before you start</h2>
+      <p class="consent">Your answers are used only by Koeneng Hub for product research. We will not share them or contact you unless you ask us to. Email or message us at any time to have your response deleted.</p>
+      <label class="opt"><input type="checkbox" id="consent"> <span>I agree that Koeneng Hub may store my answers for this research.</span></label>
+      <p class="err hidden" id="consent-err">Tick the box to continue.</p>
+      <p class="hint hidden" id="resume-note">You have unsent answers on this device. Continue to pick up where you left off, or <button type="button" class="ghost small" id="restart">start again</button></p>
+      <div class="nav"><span></span><button type="button" class="primary" id="start">Start survey</button></div>
+    </div>
+    <div id="wizard" class="hidden">
+      <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+      <p class="step" id="step" aria-live="polite"></p>
+      <div id="qs"></div>
+      <div class="nav">
+        <button type="button" class="ghost" id="back">Back</button>
+        <button type="button" class="primary" id="next">Next</button>
+      </div>
+    </div>
+    <div id="done" class="hidden" role="status">
+      <h2>Thank you</h2>
+      <p id="done-msg"></p>
+    </div>
+  </form>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
+        integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
+        crossorigin="anonymous"></script>
+<script src="assets/env.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/questions.js"></script>
+<script src="assets/survey.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "complydesk-survey",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build-env.mjs",
+    "dev": "node scripts/build-env.mjs && python -m http.server 8000"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

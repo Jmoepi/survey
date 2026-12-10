@@ -1,0 +1,9 @@
+# Supabase credentials: keep out of git
+.env
+.env.*
+!.env.example
+assets/env.js
+
+node_modules/
+.vercel/
+.netlify/

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Survey admin | Koeneng Hub</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<main class="wide">
+  <header class="topbar">
+    <div>
+      <h1>Survey admin</h1>
+      <p class="lede">Compliance survey responses, summaries and go / no-go signals.</p>
+    </div>
+    <div class="topbar-actions hidden" id="session-actions">
+      <span class="who" id="who"></span>
+      <button type="button" class="ghost small" id="refresh">Refresh</button>
+      <button type="button" class="ghost small" data-signout>Sign out</button>
+    </div>
+  </header>
+
+  <p class="banner hidden" id="config-warning" role="alert">Setup needed: put your Supabase URL and anon key in <code>.env</code>, then run <code>npm run build</code>.</p>
+
+  <!-- Sign in -->
+  <form id="login" class="card hidden narrow" novalidate>
+    <h2>Sign in</h2>
+    <div class="field"><label for="email">Email</label><input type="email" id="email" autocomplete="username" required></div>
+    <div class="field"><label for="password">Password</label><input type="password" id="password" autocomplete="current-password" required></div>
+    <p class="err hidden" id="login-err" role="alert"></p>
+    <div class="nav"><span></span><button type="submit" class="primary" id="login-btn">Sign in</button></div>
+  </form>
+
+  <!-- Signed in but not an admin -->
+  <div id="denied" class="card hidden narrow">
+    <h2>No access</h2>
+    <p>You are signed in as <strong id="denied-email"></strong>, but this account is not on the survey admin list. See SETUP.md, step 4.</p>
+    <button type="button" class="ghost" data-signout>Sign out</button>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dash" class="hidden">
+    <form class="filters card" id="filters" aria-label="Filters">
+      <div class="field"><label for="f-from">From</label><input type="date" id="f-from"></div>
+      <div class="field"><label for="f-to">To</label><input type="date" id="f-to"></div>
+      <div class="field"><label for="f-source">Source</label><select id="f-source"></select></div>
+      <div class="field"><label for="f-clients">Practice size</label><select id="f-clients"></select></div>
+      <div class="field"><label for="f-pilot">Pilot interest</label><select id="f-pilot"></select></div>
+      <button type="reset" class="ghost small" id="f-clear">Clear filters</button>
+      <p class="hint showing" id="showing" aria-live="polite"></p>
+    </form>
+
+    <p class="err hidden" id="load-err" role="alert"></p>
+
+    <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+      <button type="button" role="tab" id="tab-overview" aria-controls="panel-overview" data-tab="overview">Overview</button>
+      <button type="button" role="tab" id="tab-questions" aria-controls="panel-questions" data-tab="questions">Questions</button>
+      <button type="button" role="tab" id="tab-compare" aria-controls="panel-compare" data-tab="compare">Compare</button>
+      <button type="button" role="tab" id="tab-leads" aria-controls="panel-leads" data-tab="leads">Leads</button>
+      <button type="button" role="tab" id="tab-responses" aria-controls="panel-responses" data-tab="responses">Responses</button>
+    </nav>
+
+    <!-- Overview -->
+    <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" data-panel="overview">
+      <div class="grid kpis" id="kpis"></div>
+      <div class="cols">
+        <div class="card">
+          <h2>Go / no-go</h2>
+          <div id="verdict"></div>
+          <ul class="checks" id="checks"></ul>
+        </div>
+        <div class="card">
+          <h2>Key findings</h2>
+          <ul class="summary" id="summary"></ul>
+        </div>
+      </div>
+      <div class="cols">
+        <div class="card">
+          <h2>Responses over time</h2>
+          <div id="timeline"></div>
+        </div>
+        <div class="card chart">
+          <h2>Pilot interest</h2>
+          <div id="pilot-chart"></div>
+        </div>
+      </div>
+      <div class="cols">
+        <div class="card chart">
+          <h2>Biggest stress</h2>
+          <div id="stress-chart"></div>
+        </div>
+        <div class="card">
+          <h2>Latest written answers</h2>
+          <p class="hint">"What would have prevented it?"</p>
+          <ul class="quotes" id="latest-quotes"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Questions -->
+    <section role="tabpanel" id="panel-questions" aria-labelledby="tab-questions" data-panel="questions" hidden>
+      <div class="grid charts" id="charts"></div>
+      <div class="card section">
+        <h2>What would have prevented it?</h2>
+        <div class="tablewrap"><table><thead><tr><th>Date</th><th>Firm</th><th>Practice size</th><th>Answer</th></tr></thead><tbody id="quotes"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- Compare -->
+    <section role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" data-panel="compare" hidden>
+      <div class="card">
+        <h2>Compare two questions</h2>
+        <div class="filters plain">
+          <div class="field"><label for="x-rows">Rows</label><select id="x-rows"></select></div>
+          <div class="field"><label for="x-cols">Columns</label><select id="x-cols"></select></div>
+          <div class="field"><label for="x-mode">Show</label>
+            <select id="x-mode"><option value="pct">% of row</option><option value="n">Counts</option></select></div>
+        </div>
+        <p class="hint" id="x-note"></p>
+        <div class="tablewrap"><table class="xtab" id="xtab"></table></div>
+      </div>
+    </section>
+
+    <!-- Leads -->
+    <section role="tabpanel" id="panel-leads" aria-labelledby="tab-leads" data-panel="leads" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <div><h2>Leads for follow-up</h2><p class="hint" id="leads-note"></p></div>
+          <button type="button" class="primary small" id="leads-csv">Download leads CSV</button>
+        </div>
+        <div class="tablewrap"><table><thead><tr><th>Date</th><th>Name</th><th>Firm</th><th>Contact</th><th>Pilot</th><th>Price</th><th>Practice size</th><th>Source</th></tr></thead><tbody id="leads"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- Responses -->
+    <section role="tabpanel" id="panel-responses" aria-labelledby="tab-responses" data-panel="responses" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <div class="field grow"><label for="search">Search responses</label><input type="search" id="search" placeholder="Name, firm, answer..."></div>
+          <button type="button" class="primary small" id="csv">Download CSV</button>
+        </div>
+        <p class="hint">Click View for the full response. Delete a response when someone asks for their data to be removed. This cannot be undone.</p>
+        <div class="tablewrap"><table><thead><tr><th>Date</th><th>Firm</th><th>Practice size</th><th>Missed</th><th>Hours</th><th>Price</th><th>Pilot</th><th></th></tr></thead><tbody id="all"></tbody></table></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<dialog id="detail" aria-labelledby="detail-title">
+  <form method="dialog">
+    <div class="toolbar"><h2 id="detail-title">Response</h2><button class="ghost small" value="close">Close</button></div>
+    <dl id="detail-body"></dl>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
+        integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
+        crossorigin="anonymous"></script>
+<script src="assets/env.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/questions.js"></script>
+<script src="assets/analysis.js"></script>
+<script src="assets/admin.js"></script>
+</body>
+</html>
