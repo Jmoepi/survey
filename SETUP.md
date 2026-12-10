@@ -15,7 +15,8 @@ The survey is plain HTML, CSS and JavaScript with no server code. The only build
 | `assets/config.js` | Survey settings (table name, contact-field message). No credentials. |
 | `assets/questions.js` | Questions, options and the README section 8 thresholds. |
 | `assets/analysis.js` | The calculations behind the dashboard (counts, medians, comparisons, summaries). |
-| `assets/survey.js`, `assets/admin.js`, `assets/styles.css` | Page logic and styling. |
+| `assets/survey.js`, `assets/admin.js` | Page logic. |
+| `assets/styles.css`, `assets/survey.css`, `assets/admin.css` | Styling: shared base, survey look, admin dashboard look. |
 | `supabase/schema.sql` | Table, security policies and admin list. Run once in Supabase. |
 
 ## 1. Create the Supabase project

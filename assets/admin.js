@@ -66,6 +66,7 @@
   async function load() {
     $("load-err").classList.add("hidden");
     $("refresh").disabled = true; $("refresh").textContent = "Loading...";
+    if (!all.length) $("kpis").innerHTML = Array.from({ length: 5 }, () => `<div class="card kpi skeleton" aria-hidden="true"></div>`).join("");
     try {
       all = await fetchAll();
       populateFilters();
@@ -108,15 +109,59 @@
   }
 
   /* ===== Shared pieces ===== */
+  const ICONS = {
+    users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    alert: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+    send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+    tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>'
+  };
+  const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+  // Bars for a list of {label, n}. The tallest answer is highlighted as "Top".
   function bars(counts, base) {
-    if (!base) return `<p class="hint">No answers yet.</p>`;
-    return counts.map(c => `<div class="row"><span>${esc(c.label)}</span><span class="n">${c.n} · ${pct(c.n / base)}</span>
-      <div class="track"><span style="width:${(c.n / base * 100).toFixed(1)}%"></span></div></div>`).join("");
+    if (!base) return emptyState("No answers yet.");
+    const top = Math.max(...counts.map(c => c.n));
+    return counts.map((c, i) => `<div class="row${top > 0 && c.n === top ? " top" : ""}"><span>${esc(c.label)}</span><span class="n">${c.n} · ${pct(c.n / base)}</span>
+      <div class="track"><span style="width:${(c.n / base * 100).toFixed(1)}%;animation-delay:${i * 50}ms"></span></div></div>`).join("");
   }
 
-  function kpi(labelText, value, note) {
-    return `<div class="card stat"><p class="label">${esc(labelText)}</p><p class="value">${esc(value)}</p><p class="note">${esc(note)}</p></div>`;
+  function emptyState(text) { return `<p class="hint empty-note">${esc(text)}</p>`; }
+
+  function kpi(labelText, value, note, ico, tone, i) {
+    const long = String(value).length > 9 ? " long" : "";
+    return `<div class="card stat kpi tone-${tone}" style="--i:${i}"><div class="kpi-top"><p class="label">${esc(labelText)}</p><span class="kpi-icon">${icon(ico)}</span></div>
+      <p class="value${long}">${esc(value)}</p><p class="note">${esc(note)}</p></div>`;
   }
+
+  // Ring showing how many of the 4 go signals are met.
+  function gauge(met, of, color) {
+    const len = (met / of * 251.3).toFixed(1);
+    return `<div class="gauge" style="--g:${color};--len:${len}" role="img" aria-label="${met} of ${of} signals met">
+      <svg viewBox="0 0 100 100"><circle class="g-track" cx="50" cy="50" r="40"/><circle class="g-fill" cx="50" cy="50" r="40"/></svg>
+      <b>${met}<small>/${of}</small></b></div>`;
+  }
+
+  // Donut with a legend. Colours follow the order of the options.
+  function donut(counts, base, colors, centerLabel) {
+    if (!base) return emptyState("No answers yet.");
+    let offset = 0;
+    const segs = counts.filter(c => c.n > 0).map(c => {
+      const share = c.n / base * 100, i = counts.indexOf(c);
+      const seg = `<circle class="d-seg" cx="21" cy="21" r="15.9155" stroke="${colors[i % colors.length]}" stroke-dasharray="${share.toFixed(2)} ${(100 - share).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
+      offset += share;
+      return seg;
+    }).join("");
+    const legend = counts.map((c, i) => `<li><i style="--c:${colors[i % colors.length]}"></i><span>${esc(c.label)}</span><b>${c.n} · ${pct(c.n / base)}</b></li>`).join("");
+    return `<div class="donut-wrap"><div class="donut" role="img" aria-label="${esc(centerLabel)}: ${base} answers">
+      <svg viewBox="0 0 42 42"><circle class="d-track" cx="21" cy="21" r="15.9155"/>${segs}</svg><b><span>${base}<small>${esc(centerLabel)}</small></span></b></div>
+      <ul class="legend">${legend}</ul></div>`;
+  }
+
+  const PILOT_COLORS = ["#16a34a", "#14b8a6", "#f59e0b", "#94a3b8"];
+  const pilotTone = p => (p === HOT ? "pass" : (p === "Yes, but later" ? "ok" : (/^Maybe/.test(p || "") ? "warn" : "muted")));
+  const initials = n => (String(n || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("") || "?").toUpperCase();
+  const hue = str => { let h = 0; for (const c of String(str || "")) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 
   function download(filename, text) {
     const a = document.createElement("a");
@@ -136,19 +181,21 @@
     const none = e.total === 0;
 
     $("kpis").innerHTML = [
-      kpi("Responses", String(e.total), `${week} in the last 7 days`),
-      kpi("Missed or near miss", none ? "–" : pct(e.pain.share), `${e.pain.n} in the last 3 months`),
-      kpi("Yes to a pilot", String(e.pilot.n), `${e.pilot.maybes} more said maybe`),
-      kpi("Leads", String(leads.length), `${hot} want to talk this week`),
-      kpi("Median fair price", A.medianBand(rows, Q("price")) || "–", "per month, whole practice")
+      kpi("Responses", String(e.total), `${week} in the last 7 days`, "users", "teal", 0),
+      kpi("Missed or near miss", none ? "–" : pct(e.pain.share), `${e.pain.n} in the last 3 months`, "alert", "red", 1),
+      kpi("Yes to a pilot", String(e.pilot.n), `${e.pilot.maybes} more said maybe`, "check", "green", 2),
+      kpi("Leads", String(leads.length), `${hot} want to talk this week`, "send", "blue", 3),
+      kpi("Median fair price", A.medianBand(rows, Q("price")) || "–", "per month, whole practice", "tag", "amber", 4)
     ].join("");
 
     if (none) {
-      $("verdict").innerHTML = `<p class="hint">No responses match these filters.</p>`;
+      $("verdict").innerHTML = emptyState("No responses match these filters.");
     } else {
       const cls = e.met === e.of ? "pass" : (e.met >= 2 ? "warnish" : "fail");
-      $("verdict").innerHTML = `<p class="verdict ${cls}">${e.met} of ${e.of} go signals met</p>` +
-        (e.smallSample ? `<p class="hint">Early signal: only ${e.total} response${e.total === 1 ? "" : "s"}. Treat this as a direction, not a decision.</p>` : "");
+      const color = { pass: "#16a34a", warnish: "#f59e0b", fail: "#dc2626" }[cls];
+      $("verdict").innerHTML = `<div class="verdict-wrap">${gauge(e.met, e.of, color)}<div><p class="verdict ${cls}">${e.met} of ${e.of} go signals met</p>` +
+        `<p class="hint">${e.met === e.of ? "Every signal says go." : "Each signal below needs to be met to proceed."}</p>` +
+        (e.smallSample ? `<p class="hint">Early signal: only ${e.total} response${e.total === 1 ? "" : "s"}. Treat this as a direction, not a decision.</p>` : "") + `</div></div>`;
     }
     const check = (pass, title, value, rule) => `<li>
       <span class="chip ${none ? "" : (pass ? "pass" : "fail")}">${none ? "No data" : (pass ? "Met" : "Not yet")}</span>
@@ -167,16 +214,16 @@
 
     const days = A.byDay(rows, { days: 60 });
     if (!days.length) {
-      $("timeline").innerHTML = `<p class="hint">No responses yet.</p>`;
+      $("timeline").innerHTML = emptyState("No responses yet.");
     } else {
       const max = Math.max(1, ...days.map(d => d.n));
       $("timeline").innerHTML =
         `<div class="timeline" role="img" aria-label="${e.total} responses from ${fmtDay(days[0].day)} to ${fmtDay(days[days.length - 1].day)}, at most ${max} in a day">` +
-        days.map(d => `<span class="${d.n ? "" : "zero"}" style="height:${d.n ? (d.n / max * 100).toFixed(1) : 0}%" title="${esc(fmtDay(d.day))}: ${d.n}"></span>`).join("") +
+        days.map((d, i) => `<span class="${d.n ? (d.n === max && max > 1 ? "peak" : "") : "zero"}" style="height:${d.n ? (d.n / max * 100).toFixed(1) : 0}%;animation-delay:${Math.min(i * 8, 400)}ms" title="${esc(fmtDay(d.day))}: ${d.n}"></span>`).join("") +
         `</div><div class="axis"><span>${esc(fmtDay(days[0].day))}</span><span>busiest day: ${max}</span><span>${esc(fmtDay(days[days.length - 1].day))}</span></div>`;
     }
 
-    $("pilot-chart").innerHTML = bars(A.countAnswers(rows, Q("pilot")), answered(rows, "pilot"));
+    $("pilot-chart").innerHTML = donut(A.countAnswers(rows, Q("pilot")), answered(rows, "pilot"), PILOT_COLORS, "answers");
     const stress = A.countAnswers(rows, Q("stress")).sort((a, b) => b.n - a.n);
     $("stress-chart").innerHTML = bars(stress, answered(rows, "stress")) +
       (answered(rows, "stress") ? `<p class="hint">Respondents could pick up to 2.</p>` : "");
@@ -184,7 +231,7 @@
     const quotes = rows.filter(r => r.prevent).slice(0, 4);
     $("latest-quotes").innerHTML = quotes.length
       ? quotes.map(r => `<li><blockquote>${esc(r.prevent)}</blockquote><span class="hint">${esc(r.contact_firm || "Anonymous")} · ${esc(r.clients)} clients · ${esc(fmtDate(r.created_at))}</span></li>`).join("")
-      : `<li class="hint">No written answers yet.</li>`;
+      : `<li>${emptyState("No written answers yet.")}</li>`;
   }
 
   /* ===== Questions ===== */
@@ -201,7 +248,7 @@
     const quotes = rows.filter(r => r.prevent);
     $("quotes").innerHTML = quotes.length
       ? quotes.map(r => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.contact_firm || "–")}</td><td>${esc(r.clients)}</td><td class="quote">${esc(r.prevent)}</td></tr>`).join("")
-      : `<tr><td colspan="4">No written answers yet.</td></tr>`;
+      : `<tr><td class="empty" colspan="4">No written answers yet.</td></tr>`;
   }
 
   /* ===== Compare ===== */
@@ -242,7 +289,7 @@
     const link = A.contactLink(how);
     if (!link) return esc(how);
     const ext = link.kind === "whatsapp" ? ` target="_blank" rel="noopener noreferrer"` : "";
-    return `<a href="${esc(link.href)}"${ext}>${esc(how)}</a> <span class="hint">${link.kind === "whatsapp" ? "WhatsApp" : "Email"}</span>`;
+    return `<a class="contact-link" href="${esc(link.href)}"${ext}>${esc(how)}</a> <span class="hint">${link.kind === "whatsapp" ? "WhatsApp" : "Email"}</span>`;
   }
 
   function renderLeads() {
@@ -250,10 +297,10 @@
     const hot = leads.filter(r => r.pilot === HOT).length;
     $("leads-note").textContent = `${leads.length} left contact details. ${hot} want to talk this week. Most interested first.`;
     $("leads").innerHTML = leads.length
-      ? leads.map(r => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.contact_name || "–")}</td><td>${esc(r.contact_firm || "–")}</td>
-          <td>${contactCell(r.contact_how)}</td><td><span class="chip ${r.pilot === HOT ? "pass" : ""}">${esc(r.pilot)}</span></td>
+      ? leads.map(r => `<tr><td>${esc(fmtDate(r.created_at))}</td><td><span class="person"><i class="avatar" style="--h:${hue(r.contact_name || r.contact_firm)}">${esc(initials(r.contact_name || r.contact_firm))}</i>${esc(r.contact_name || "–")}</span></td><td>${esc(r.contact_firm || "–")}</td>
+          <td>${contactCell(r.contact_how)}</td><td><span class="chip ${pilotTone(r.pilot)}">${esc(r.pilot)}</span></td>
           <td>${esc(r.price)}</td><td>${esc(r.clients)}</td><td>${esc(r.source || "")}</td></tr>`).join("")
-      : `<tr><td colspan="8">No contact details yet.</td></tr>`;
+      : `<tr><td class="empty" colspan="8">No contact details yet.</td></tr>`;
   }
 
   /* ===== Responses ===== */
@@ -261,10 +308,10 @@
     const list = A.searchRows(rows, $("search").value);
     $("all").innerHTML = list.length
       ? list.map(r => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.contact_firm || "–")}</td><td>${esc(r.clients)}</td>
-          <td>${esc(r.missed)}</td><td>${esc(r.chasing_hours)}</td><td>${esc(r.price)}</td><td>${esc(r.pilot)}</td>
+          <td>${esc(r.missed)}</td><td>${esc(r.chasing_hours)}</td><td>${esc(r.price)}</td><td><span class="chip ${pilotTone(r.pilot)}">${esc(r.pilot)}</span></td>
           <td class="actions"><button type="button" class="ghost small" data-view="${esc(r.id)}">View</button>
           <button type="button" class="danger small" data-delete="${esc(r.id)}">Delete</button></td></tr>`).join("")
-      : `<tr><td colspan="8">${rows.length ? "No responses match your search." : "No responses yet."}</td></tr>`;
+      : `<tr><td class="empty" colspan="8">${rows.length ? "No responses match your search." : "No responses yet."}</td></tr>`;
   }
 
   function openDetail(id) {
